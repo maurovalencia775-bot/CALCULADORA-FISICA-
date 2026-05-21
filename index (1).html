@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Efecto Doppler — Calculadora Pro</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&display=swap');
+
+  :root {
+    --bg: #05080f;
+    --panel: #0b1120;
+    --card: #0f1b2d;
+    --border: #1a3a5c;
+    --accent1: #00d4ff;
+    --accent2: #ff6b35;
+    --accent3: #7fff6a;
+    --accent4: #ff3d8a;
+    --text: #e0f0ff;
+    --muted: #8ab0cc;       /* was #6a8aaa — now brighter */
+    --glow1: rgba(0,212,255,0.3);
+    --glow2: rgba(255,107,53,0.3);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Exo 2', sans-serif; font-size: 15px;
+    min-height: 100vh; overflow-x: hidden;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse at 20% 50%, rgba(0,80,160,0.15) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(0,180,255,0.08) 0%, transparent 50%);
+    pointer-events: none; z-index: 0;
+  }
+  .stars { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  .star  { position: absolute; border-radius: 50%; background: white; animation: twinkle var(--d) ease-in-out infinite; }
+  @keyframes twinkle { 0%,100%{opacity:0.15} 50%{opacity:0.9} }
+
+  /* ─── HEADER ─── */
+  header {
+    position: relative; z-index: 10; text-align: center;
+    padding: 2.5rem 1rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(0,30,60,0.8) 0%, transparent 100%);
+  }
+  .logo-badge {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--accent1), #0066ff);
+    color: #fff; font-family: 'Orbitron', sans-serif; font-size: 0.7rem;
+    letter-spacing: 0.3em; padding: 0.3rem 1rem; border-radius: 2px; margin-bottom: 1rem;
+  }
+  h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(1.8rem, 5vw, 3.5rem); font-weight: 900; letter-spacing: 0.05em; line-height: 1.1;
+    background: linear-gradient(90deg, var(--accent1) 0%, #fff 50%, var(--accent2) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .subtitle { color: #b0cce0; font-size: 0.95rem; margin-top: 0.5rem; letter-spacing: 0.1em; }
+
+  /* ─── TABS ─── */
+  .tabs {
+    position: sticky; top: 0; z-index: 20; display: flex; overflow-x: auto;
+    background: rgba(5,8,15,0.97); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border); padding: 0 1rem; gap: 0.25rem;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex-shrink: 0; padding: 0.9rem 1.3rem; cursor: pointer;
+    font-family: 'Orbitron', sans-serif; font-size: 0.75rem; font-weight: 700;
+    letter-spacing: 0.08em; color: #8ab0cc;
+    border-bottom: 2px solid transparent;
+    transition: all 0.25s;
+    background: none; border-left: none; border-right: none; border-top: none;
+    white-space: nowrap;
+  }
+  .tab:hover  { color: var(--accent1); }
+  .tab.active { color: var(--accent1); border-bottom-color: var(--accent1); text-shadow: 0 0 12px var(--accent1); }
+
+  /* ─── SECTIONS ─── */
+  main { position: relative; z-index: 5; max-width: 1200px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  .section { display: none; }
+  .section.active { display: block; animation: fadeIn 0.4s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+  /* ─── CARDS ─── */
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 1.5rem; margin-bottom: 1.5rem; position: relative; overflow: hidden;
+  }
+  .card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent1), transparent);
+  }
+  .card.accent2::before { background: linear-gradient(90deg, var(--accent2), transparent); }
+  .card.accent3::before { background: linear-gradient(90deg, var(--accent3), transparent); }
+  .card.accent4::before { background: linear-gradient(90deg, var(--accent4), transparent); }
+
+  .card-title {
+    font-family: 'Orbitron', sans-serif; font-size: 0.9rem; font-weight: 700;
+    letter-spacing: 0.1em; color: var(--accent1); margin-bottom: 1.2rem;
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+
+  /* ─── GRIDS ─── */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .grid3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 1rem; }
+  @media(max-width:700px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+
+  /* ─── FORM ELEMENTS ─── */
+  .field { margin-bottom: 1rem; }
+  label  { display: block; font-size: 0.82rem; font-weight: 600; color: #b0cce0; margin-bottom: 0.35rem; letter-spacing: 0.05em; }
+
+  input[type="number"], select {
+    width: 100%; background: rgba(0,212,255,0.05); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text); padding: 0.65rem 0.9rem;
+    font-family: 'Exo 2', sans-serif; font-size: 1rem; font-weight: 500;
+    transition: border-color 0.2s, box-shadow 0.2s; outline: none;
+  }
+  input[type="number"]:focus, select:focus {
+    border-color: var(--accent1); box-shadow: 0 0 0 3px rgba(0,212,255,0.12);
+  }
+  select option { background: #0f1b2d; color: var(--text); }
+  input[type="range"] { width: 100%; accent-color: var(--accent1); cursor: pointer; }
+  .range-display { text-align: right; font-family: 'Orbitron', sans-serif; font-size: 0.85rem; color: var(--accent1); margin-top: 0.2rem; }
+
+  /* ─── BUTTONS ─── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.6rem;
+    border-radius: 6px; font-family: 'Orbitron', sans-serif; font-size: 0.78rem; font-weight: 700;
+    letter-spacing: 0.08em; cursor: pointer; border: none; transition: all 0.25s; text-transform: uppercase;
+  }
+  .btn-primary { background: linear-gradient(135deg, var(--accent1), #0066ff); color: #000; }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 24px var(--glow1); }
+  .btn-secondary { background: transparent; border: 1px solid var(--accent2); color: var(--accent2); }
+  .btn-secondary:hover { background: rgba(255,107,53,0.1); }
+  .btn-success { background: linear-gradient(135deg, var(--accent3), #00aa44); color: #000; font-weight: 700; }
+  .btn-small { padding: 0.4rem 0.9rem; font-size: 0.68rem; }
+
+  /* ─── RESULT BOXES ─── */
+  .result-box {
+    background: rgba(0,212,255,0.06); border: 1px solid rgba(0,212,255,0.25);
+    border-radius: 8px; padding: 1rem 1.2rem; margin-top: 1rem;
+  }
+  .result-label { font-size: 0.78rem; font-weight: 600; color: #9abccc; letter-spacing: 0.08em; text-transform: uppercase; }
+  .result-value {
+    font-family: 'Orbitron', sans-serif; font-size: 2rem; font-weight: 700;
+    color: var(--accent1); text-shadow: 0 0 20px var(--glow1); margin-top: 0.1rem;
+  }
+
+  /* ─── FORMULA ─── */
+  .formula {
+    background: rgba(255,255,255,0.04); border: 1px dashed var(--border); border-radius: 6px;
+    padding: 0.85rem 1rem; font-family: 'Orbitron', sans-serif; font-size: 0.9rem;
+    color: var(--accent3); text-align: center; letter-spacing: 0.05em; margin-bottom: 1rem;
+  }
+
+  /* ─── BADGES ─── */
+  .badge { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.28rem 0.75rem; border-radius: 20px; font-size: 0.76rem; font-weight: 700; }
+  .badge-blue   { background: rgba(0,212,255,0.15);   color: var(--accent1); border: 1px solid rgba(0,212,255,0.35); }
+  .badge-orange { background: rgba(255,107,53,0.15);  color: var(--accent2); border: 1px solid rgba(255,107,53,0.35); }
+  .badge-green  { background: rgba(127,255,106,0.15); color: var(--accent3); border: 1px solid rgba(127,255,106,0.35); }
+  .badge-pink   { background: rgba(255,61,138,0.15);  color: var(--accent4); border: 1px solid rgba(255,61,138,0.35); }
+
+  /* ─── INLINE RESULT PANEL ─── */
+  .result-panel { display: none; margin-top: 1.5rem; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; animation: fadeIn 0.5s ease; }
+  .result-panel.visible { display: block; }
+  .result-panel-header {
+    background: linear-gradient(90deg, rgba(0,212,255,0.12), transparent);
+    padding: 0.85rem 1.2rem; font-family: 'Orbitron', sans-serif; font-size: 0.78rem; font-weight: 700;
+    color: var(--accent1); letter-spacing: 0.1em; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .result-panel-body { padding: 1.2rem; background: rgba(0,10,25,0.6); }
+  .inline-chart-wrap { position: relative; height: 220px; margin-top: 1rem; }
+  .inline-anim-wrap  { height: 160px; border-radius: 8px; overflow: hidden; background: #030810; border: 1px solid var(--border); margin-top: 1rem; }
+
+  /* ─── SPEED INDICATOR ─── */
+  .speed-indicator { display: flex; align-items: center; gap: 1rem; margin-top: 0.8rem; }
+  .speed-bar  { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .speed-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; background: linear-gradient(90deg, var(--accent3), var(--accent1)); }
+  .speed-fill.red { background: linear-gradient(90deg, var(--accent2), var(--accent4)); }
+
+  /* ─── SCENARIOS ─── */
+  .scenario-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px,1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+  .scenario-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 1rem; cursor: pointer; transition: all 0.25s; text-align: center;
+  }
+  .scenario-card:hover, .scenario-card.selected { border-color: var(--accent1); box-shadow: 0 0 16px var(--glow1); transform: translateY(-2px); }
+  .scenario-card .emoji   { font-size: 2.2rem; display: block; margin-bottom: 0.5rem; }
+  .scenario-card .sc-name { font-family: 'Orbitron', sans-serif; font-size: 0.75rem; letter-spacing: 0.06em; color: var(--accent1); font-weight: 700; }
+  .scenario-card .sc-desc { font-size: 0.78rem; font-weight: 500; color: #a0bcd0; margin-top: 0.3rem; }
+
+  /* ─── THEORY ─── */
+  .theory-block { border-left: 3px solid var(--accent1); padding-left: 1rem; margin-bottom: 1.5rem; }
+  .theory-block h3 { font-family: 'Orbitron', sans-serif; font-size: 0.88rem; font-weight: 700; color: var(--accent1); margin-bottom: 0.5rem; letter-spacing: 0.06em; }
+  .theory-block p  { font-size: 0.92rem; font-weight: 400; line-height: 1.75; color: #b8d0e0; }
+
+  /* ─── TABLE ─── */
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th { font-family: 'Orbitron', sans-serif; font-size: 0.73rem; font-weight: 700; letter-spacing: 0.08em; color: var(--accent1); padding: 0.75rem 1rem; text-align: left; border-bottom: 1px solid var(--border); background: rgba(0,212,255,0.05); }
+  td { padding: 0.72rem 1rem; border-bottom: 1px solid rgba(26,58,92,0.5); color: #c0d8e8; font-weight: 500; }
+  tr:hover td { background: rgba(0,212,255,0.04); }
+
+  canvas.doppler-anim { width: 100%; display: block; background: #030810; }
+  .chart-container { position: relative; height: 280px; }
+
+  /* ─── HISTORY ─── */
+  .log-entry { border: 1px solid rgba(0,212,255,0.15); border-radius: 10px; margin-bottom: 1rem; overflow: hidden; background: rgba(0,212,255,0.03); transition: border-color 0.2s; }
+  .log-entry:hover { border-color: rgba(0,212,255,0.35); }
+  .log-header { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; cursor: pointer; background: rgba(0,0,0,0.2); }
+  .log-header:hover { background: rgba(0,212,255,0.06); }
+  .log-freq    { font-family: 'Orbitron', sans-serif; color: var(--accent1); font-size: 1.05rem; font-weight: 700; }
+  .log-details { color: #9abccc; font-size: 0.78rem; font-weight: 500; margin-top: 0.15rem; }
+  .log-type-badge { padding: 0.22rem 0.65rem; border-radius: 4px; font-family: 'Orbitron', sans-serif; font-size: 0.68rem; font-weight: 700; }
+  .log-preview { display: none; padding: 1rem; border-top: 1px solid var(--border); background: rgba(0,5,15,0.5); animation: fadeIn 0.3s ease; }
+  .log-preview.open { display: block; }
+  .preview-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.8rem; margin-bottom: 1rem; }
+  @media(max-width:600px) { .preview-grid { grid-template-columns: 1fr; } }
+  .preview-stat { background: rgba(0,212,255,0.06); border: 1px solid rgba(0,212,255,0.15); border-radius: 8px; padding: 0.75rem; text-align: center; }
+  .preview-stat-val { font-family: 'Orbitron', sans-serif; font-size: 1.1rem; font-weight: 700; color: var(--accent1); }
+  .preview-stat-lbl { font-size: 0.73rem; font-weight: 600; color: #8ab0cc; margin-top: 0.2rem; }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 1.5rem 0; }
+
+  .toast {
+    position: fixed; bottom: 2rem; right: 2rem; background: var(--accent3); color: #000;
+    font-family: 'Orbitron', sans-serif; font-size: 0.78rem; font-weight: 700;
+    padding: 0.75rem 1.3rem; border-radius: 6px; z-index: 1000;
+    transform: translateY(100px); opacity: 0; transition: all 0.3s;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  .efecto-badge { padding: 0.65rem 1rem; border-radius: 8px; text-align: center; font-family: 'Orbitron', sans-serif; font-size: 0.82rem; font-weight: 700; margin-top: 0.8rem; display: none; }
+  .efecto-badge.blue   { background: rgba(0,212,255,0.12);   border: 1px solid rgba(0,212,255,0.35); color: var(--accent1); }
+  .efecto-badge.orange { background: rgba(255,107,53,0.12);  border: 1px solid rgba(255,107,53,0.35); color: var(--accent2); }
+</style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+
+<header>
+  <div class="logo-badge">⚛ Física de Ondas</div>
+  <h1>Efecto Doppler</h1>
+  <p class="subtitle">Calculadora Pro · Gráfica y Animación instantáneas · Historial Interactivo</p>
+  <br>
+  <div style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
+    <span class="badge badge-blue">🔊 Sonido</span>
+    <span class="badge badge-orange">💡 Luz</span>
+    <span class="badge badge-green">📡 Radar</span>
+    <span class="badge badge-pink">🌌 Cosmología</span>
+  </div>
+</header>
+
+<!-- ── SOLO 5 TABS (se eliminaron Animación y Gráficas globales) ── -->
+<nav class="tabs">
+  <button class="tab active" onclick="showTab('teoria',this)">📚 Teoría</button>
+  <button class="tab" onclick="showTab('sonido',this)">🔊 Sonido</button>
+  <button class="tab" onclick="showTab('luz',this)">💡 Luz/EM</button>
+  <button class="tab" onclick="showTab('radar',this)">📡 Radar</button>
+  <button class="tab" onclick="showTab('historial',this)">📋 Historial</button>
+</nav>
+
+<main>
+
+<!-- ══════════ TEORÍA ══════════ -->
+<div id="teoria" class="section active">
+  <div class="card">
+    <div class="card-title"><span>📖</span> ¿Qué es el Efecto Doppler?</div>
+    <div class="theory-block">
+      <h3>Definición</h3>
+      <p>El Efecto Doppler es el cambio aparente en la frecuencia de una onda cuando la fuente o el observador están en movimiento relativo. Fue descrito por Christian Doppler en 1842.</p>
+    </div>
+    <div class="theory-block" style="border-color:var(--accent2)">
+      <h3>Principio Fundamental</h3>
+      <p>Cuando la fuente se acerca al observador, las ondas se comprimen → frecuencia aumenta (tono más agudo / luz azulada). Cuando se aleja, las ondas se estiran → frecuencia disminuye (tono grave / corrimiento al rojo).</p>
+    </div>
+    <div class="theory-block" style="border-color:var(--accent3)">
+      <h3>Aplicaciones Reales</h3>
+      <p>🚑 Sirenas de ambulancias · 📡 Radar de velocidad · 🌩 Meteorología Doppler · 🌌 Expansión del universo (redshift) · 🏥 Ultrasonido médico · ✈️ Aviación y navegación</p>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title"><span>🔊</span> Fórmula — Sonido</div>
+      <div class="formula">f' = f₀ · (v ± v_obs) / (v ∓ v_src)</div>
+      <table>
+        <tr><th>Variable</th><th>Descripción</th></tr>
+        <tr><td>f'</td><td>Frecuencia observada</td></tr>
+        <tr><td>f₀</td><td>Frecuencia de la fuente</td></tr>
+        <tr><td>v</td><td>Velocidad del sonido en el medio</td></tr>
+        <tr><td>v_obs</td><td>Velocidad del observador</td></tr>
+        <tr><td>v_src</td><td>Velocidad de la fuente</td></tr>
+      </table>
+      <p style="font-size:0.82rem;color:#a0bcd0;margin-top:0.8rem;font-weight:500"><strong style="color:var(--accent3)">+</strong> numerador: obs. se acerca · <strong style="color:var(--accent4)">−</strong> denominador: fuente se acerca</p>
+    </div>
+    <div class="card accent2">
+      <div class="card-title" style="color:var(--accent2)"><span>💡</span> Fórmula — Luz Relativista</div>
+      <div class="formula" style="color:var(--accent2)">f' = f₀ · √[(1 ± β) / (1 ∓ β)]</div>
+      <table>
+        <tr><th>Variable</th><th>Descripción</th></tr>
+        <tr><td>β</td><td>v/c (velocidad relativa / c)</td></tr>
+        <tr><td>c</td><td>Velocidad de la luz = 3×10⁸ m/s</td></tr>
+        <tr><td>z</td><td>Redshift: z = (f₀ − f') / f'</td></tr>
+        <tr><td>+β</td><td>Fuente se acerca (blueshift)</td></tr>
+        <tr><td>−β</td><td>Fuente se aleja (redshift)</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="card accent3">
+    <div class="card-title" style="color:var(--accent3)"><span>🔢</span> Velocidades de Referencia del Sonido</div>
+    <div class="grid3">
+      <div style="text-align:center;padding:0.9rem;background:rgba(127,255,106,0.06);border-radius:8px;border:1px solid rgba(127,255,106,0.25)">
+        <div style="font-size:1.5rem">🌬</div>
+        <div style="font-family:'Orbitron',sans-serif;font-size:1.1rem;color:var(--accent3);font-weight:700">343 m/s</div>
+        <div style="font-size:0.8rem;color:#a0bcd0;font-weight:500">Aire (20°C)</div>
+      </div>
+      <div style="text-align:center;padding:0.9rem;background:rgba(0,212,255,0.06);border-radius:8px;border:1px solid rgba(0,212,255,0.25)">
+        <div style="font-size:1.5rem">💧</div>
+        <div style="font-family:'Orbitron',sans-serif;font-size:1.1rem;color:var(--accent1);font-weight:700">1481 m/s</div>
+        <div style="font-size:0.8rem;color:#a0bcd0;font-weight:500">Agua (25°C)</div>
+      </div>
+      <div style="text-align:center;padding:0.9rem;background:rgba(255,61,138,0.06);border-radius:8px;border:1px solid rgba(255,61,138,0.25)">
+        <div style="font-size:1.5rem">🔩</div>
+        <div style="font-family:'Orbitron',sans-serif;font-size:1.1rem;color:var(--accent4);font-weight:700">5120 m/s</div>
+        <div style="font-size:0.8rem;color:#a0bcd0;font-weight:500">Acero</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ SONIDO ══════════ -->
+<div id="sonido" class="section">
+  <div class="card">
+    <div class="card-title"><span>🎯</span> Escenarios Predefinidos</div>
+    <div class="scenario-grid" id="scenarioGrid">
+      <div class="scenario-card selected" onclick="loadScenario('ambulancia',this)">
+        <span class="emoji">🚑</span><div class="sc-name">Ambulancia</div><div class="sc-desc">f=700Hz · v_src=30 m/s</div>
+      </div>
+      <div class="scenario-card" onclick="loadScenario('tren',this)">
+        <span class="emoji">🚂</span><div class="sc-name">Tren</div><div class="sc-desc">f=400Hz · v_src=55 m/s</div>
+      </div>
+      <div class="scenario-card" onclick="loadScenario('avion',this)">
+        <span class="emoji">✈️</span><div class="sc-name">Avión</div><div class="sc-desc">f=800Hz · v_src=250 m/s</div>
+      </div>
+      <div class="scenario-card" onclick="loadScenario('personalizado',this)">
+        <span class="emoji">⚙️</span><div class="sc-name">Personalizado</div><div class="sc-desc">Ingresa tus valores</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title"><span>⚙️</span> Parámetros de Entrada</div>
+      <div class="formula">f' = f₀ · (v ± v_obs) / (v ∓ v_src)</div>
+      <div class="field">
+        <label>Frecuencia de la Fuente f₀ (Hz)</label>
+        <input type="number" id="s_f0" value="700" min="1" max="20000" step="1">
+      </div>
+      <div class="field">
+        <label>Velocidad del Sonido v (m/s)</label>
+        <select id="s_vsound" onchange="updateMedium()">
+          <option value="343">Aire a 20°C — 343 m/s</option>
+          <option value="331">Aire a 0°C — 331 m/s</option>
+          <option value="1481">Agua a 25°C — 1481 m/s</option>
+          <option value="5120">Acero — 5120 m/s</option>
+          <option value="custom">Personalizado</option>
+        </select>
+      </div>
+      <div class="field" id="customVsound" style="display:none">
+        <label>Velocidad personalizada (m/s)</label>
+        <input type="number" id="s_vcustom" value="343" min="1">
+      </div>
+      <hr class="divider">
+      <div class="field">
+        <label>Velocidad de la Fuente v_src (m/s)</label>
+        <input type="range" id="s_vsrc" min="0" max="340" value="30" oninput="updateRange('s_vsrc','s_vsrcVal')">
+        <div class="range-display"><span id="s_vsrcVal">30</span> m/s</div>
+      </div>
+      <div class="field">
+        <label>Dirección Fuente</label>
+        <select id="s_srcDir">
+          <option value="approaching">Se acerca al observador</option>
+          <option value="receding">Se aleja del observador</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Velocidad del Observador v_obs (m/s)</label>
+        <input type="range" id="s_vobs" min="0" max="100" value="0" oninput="updateRange('s_vobs','s_vobsVal')">
+        <div class="range-display"><span id="s_vobsVal">0</span> m/s</div>
+      </div>
+      <div class="field">
+        <label>Dirección Observador</label>
+        <select id="s_obsDir">
+          <option value="approaching">Se acerca a la fuente</option>
+          <option value="receding">Se aleja de la fuente</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:0.5rem" onclick="calcSonido()">🔊 Calcular Frecuencia Observada</button>
+    </div>
+
+    <div class="card accent2">
+      <div class="card-title" style="color:var(--accent2)"><span>📊</span> Resultados</div>
+      <div class="result-box" style="border-color:rgba(0,212,255,0.35);margin-bottom:1rem;">
+        <div class="result-label">Frecuencia Observada f'</div>
+        <div class="result-value" id="s_result">—</div>
+        <div style="font-size:0.85rem;font-weight:600;color:#a0bcd0" id="s_resultHz"></div>
+      </div>
+      <div class="grid2" style="gap:0.8rem;margin-bottom:1rem;">
+        <div class="result-box" style="background:rgba(255,107,53,0.06);border-color:rgba(255,107,53,0.3)">
+          <div class="result-label">Cambio Δf</div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:1.25rem;font-weight:700;color:var(--accent2)" id="s_delta">—</div>
+        </div>
+        <div class="result-box" style="background:rgba(127,255,106,0.06);border-color:rgba(127,255,106,0.3)">
+          <div class="result-label">Cambio %</div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:1.25rem;font-weight:700;color:var(--accent3)" id="s_percent">—</div>
+        </div>
+      </div>
+      <div class="result-box" style="background:rgba(255,61,138,0.06);border-color:rgba(255,61,138,0.3);margin-bottom:1rem;">
+        <div class="result-label">Número de Mach (fuente)</div>
+        <div style="font-family:'Orbitron',sans-serif;font-size:1.35rem;font-weight:700;color:var(--accent4)" id="s_mach">—</div>
+      </div>
+      <div id="s_efecto" class="efecto-badge"></div>
+      <hr class="divider">
+      <div style="font-family:'Orbitron',sans-serif;font-size:0.72rem;font-weight:700;color:#8ab0cc;margin-bottom:0.5rem;letter-spacing:0.1em">VELOCIDAD DE LA FUENTE</div>
+      <div class="speed-indicator">
+        <span style="font-size:0.78rem;font-weight:600;color:#8ab0cc;width:60px">0</span>
+        <div class="speed-bar"><div class="speed-fill" id="s_speedBar" style="width:0%"></div></div>
+        <span style="font-size:0.78rem;font-weight:600;color:#8ab0cc;width:60px;text-align:right">Mach 1</span>
+      </div>
+      <div style="font-size:0.75rem;font-weight:600;color:#8ab0cc;text-align:right;margin-top:0.3rem" id="s_speedPct"></div>
+    </div>
+  </div>
+
+  <!-- PANEL INLINE: Gráfica + Animación tras cada cálculo -->
+  <div class="result-panel" id="sonido_result_panel">
+    <div class="result-panel-header">
+      <span>📊 GRÁFICA + ANIMACIÓN DEL CÁLCULO ACTUAL</span>
+      <span id="sonido_panel_label" style="color:#8ab0cc;font-size:0.72rem;font-weight:600"></span>
+    </div>
+    <div class="result-panel-body">
+      <div class="grid2" style="gap:1.5rem">
+        <div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:0.75rem;font-weight:700;color:#8ab0cc;margin-bottom:0.5rem;letter-spacing:0.08em">f' vs VELOCIDAD DE LA FUENTE</div>
+          <div class="inline-chart-wrap"><canvas id="sonido_inline_chart"></canvas></div>
+        </div>
+        <div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:0.75rem;font-weight:700;color:#8ab0cc;margin-bottom:0.5rem;letter-spacing:0.08em">ANIMACIÓN DOPPLER EN TIEMPO REAL</div>
+          <canvas class="doppler-anim" id="sonido_inline_anim" height="160"></canvas>
+          <div style="display:flex;gap:1rem;margin-top:0.5rem;font-size:0.8rem;font-weight:600;justify-content:center;">
+            <span style="color:var(--accent3)">🟢 <span id="si_fleft">—</span></span>
+            <span style="color:var(--accent4)">🔴 <span id="si_fright">—</span></span>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:1.5rem;">
+        <div style="font-family:'Orbitron',sans-serif;font-size:0.75rem;font-weight:700;color:#8ab0cc;margin-bottom:0.5rem;letter-spacing:0.08em">COMPARACIÓN f₀ vs f' OBSERVADA</div>
+        <div style="height:200px;position:relative"><canvas id="sonido_bar_chart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Temperatura -->
+  <div class="card accent3">
+    <div class="card-title" style="color:var(--accent3)"><span>🌡️</span> Corrección por Temperatura del Aire</div>
+    <div class="formula" style="color:var(--accent3)">v = 331.4 + 0.6 · T (°C)</div>
+    <div class="grid2">
+      <div class="field">
+        <label>Temperatura del Aire (°C)</label>
+        <input type="range" id="temp_c" min="-50" max="100" value="20" oninput="calcTemp()">
+        <div class="range-display"><span id="temp_val">20</span> °C</div>
+      </div>
+      <div>
+        <div class="result-box" style="border-color:rgba(127,255,106,0.35)">
+          <div class="result-label">Velocidad del Sonido</div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:1.6rem;font-weight:700;color:var(--accent3)" id="temp_vsound">343.4 m/s</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ LUZ ══════════ -->
+<div id="luz" class="section">
+  <div class="card accent2">
+    <div class="card-title" style="color:var(--accent2)"><span>🌌</span> Efecto Doppler Relativista (Luz)</div>
+    <div class="formula" style="color:var(--accent2)">f' = f₀ · √[(1 ± β) / (1 ∓ β)] &nbsp;|&nbsp; β = v/c</div>
+    <div class="grid2">
+      <div>
+        <div class="field">
+          <label>Frecuencia de la Fuente f₀ (THz)</label>
+          <input type="number" id="l_f0" value="545" min="1" step="1">
+          <div style="font-size:0.78rem;font-weight:500;color:#9abccc;margin-top:0.3rem">Verde ≈ 545 THz · Rojo ≈ 430 THz · UV ≈ 750 THz</div>
+        </div>
+        <div class="field">
+          <label>Longitud de onda λ₀ (nm)</label>
+          <input type="number" id="l_lambda" value="550" min="1" step="1" oninput="lambdaToFreq()">
+        </div>
+        <div class="field">
+          <label>Velocidad relativa β = v/c</label>
+          <input type="range" id="l_beta" min="0" max="0.9999" value="0.1" step="0.001" oninput="updateRange('l_beta','l_betaVal')">
+          <div class="range-display">β = <span id="l_betaVal">0.100</span></div>
+        </div>
+        <div class="field">
+          <label>Dirección de movimiento</label>
+          <select id="l_dir">
+            <option value="approaching">Fuente se acerca (Blueshift)</option>
+            <option value="receding">Fuente se aleja (Redshift)</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="calcLuz()">💡 Calcular Doppler Relativista</button>
+      </div>
+      <div>
+        <div class="result-box" style="margin-bottom:0.8rem">
+          <div class="result-label">Frecuencia Observada f'</div>
+          <div class="result-value" id="l_result" style="font-size:1.6rem">—</div>
+        </div>
+        <div class="result-box" style="background:rgba(255,107,53,0.06);border-color:rgba(255,107,53,0.3);margin-bottom:0.8rem">
+          <div class="result-label">Longitud de onda observada λ'</div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:1.35rem;font-weight:700;color:var(--accent2)" id="l_lambda_result">—</div>
+        </div>
+        <div class="result-box" style="background:rgba(127,255,106,0.06);border-color:rgba(127,255,106,0.3);margin-bottom:0.8rem">
+          <div class="result-label">Parámetro de Redshift z</div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:1.35rem;font-weight:700;color:var(--accent3)" id="l_redshift">—</div>
+        </div>
+        <div class="result-box" style="background:rgba(255,61,138,0.06);border-color:rgba(255,61,138,0.3)">
+          <div class="result-label">Velocidad Relativa</div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:1rem;font-weight:700;color:var(--accent4)" id="l_velocity">—</div>
+        </div>
+        <div id="l_colorDisplay" style="height:46px;border-radius:8px;margin-top:1rem;border:1px solid var(--border);transition:background 0.4s;display:flex;align-items:center;justify-content:center;font-family:'Orbitron',sans-serif;font-size:0.75rem;font-weight:700;color:#fff">
+          Color Observado
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL INLINE: LUZ -->
+  <div class="result-panel" id="luz_result_panel">
+    <div class="result-panel-header">
+      <span>🌈 GRÁFICAS DEL CÁLCULO ACTUAL</span>
+      <span id="luz_panel_label" style="color:#8ab0cc;font-size:0.72rem;font-weight:600"></span>
+    </div>
+    <div class="result-panel-body">
+      <div class="grid2" style="gap:1.5rem">
+        <div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:0.75rem;font-weight:700;color:#8ab0cc;margin-bottom:0.5rem;letter-spacing:0.08em">λ OBSERVADA vs β (REDSHIFT/BLUESHIFT)</div>
+          <div style="height:220px;position:relative"><canvas id="luz_spectrum_chart"></canvas></div>
+        </div>
+        <div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:0.75rem;font-weight:700;color:#8ab0cc;margin-bottom:0.5rem;letter-spacing:0.08em">COMPARACIÓN ESPECTRAL</div>
+          <div style="height:220px;position:relative"><canvas id="luz_compare_chart"></canvas></div>
+        </div>
+      </div>
+      <div style="margin-top:1.5rem;">
+        <div style="font-family:'Orbitron',sans-serif;font-size:0.75rem;font-weight:700;color:#8ab0cc;margin-bottom:0.5rem;letter-spacing:0.08em">ESPECTRO VISIBLE — POSICIÓN ACTUAL</div>
+        <canvas id="luz_spectrum_strip" height="50" style="width:100%;border-radius:6px;border:1px solid var(--border)"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card accent3">
+    <div class="card-title" style="color:var(--accent3)"><span>🌌</span> Expansión del Universo — Ley de Hubble</div>
+    <div class="formula" style="color:var(--accent3)">v = H₀ · d &nbsp;|&nbsp; H₀ ≈ 70 km/s/Mpc</div>
+    <div class="grid2">
+      <div class="field">
+        <label>Distancia a la galaxia (Mpc)</label>
+        <input type="number" id="h_dist" value="100" min="0.1" step="0.1">
+      </div>
+      <div><button class="btn btn-success" style="margin-top:1.5rem;width:100%;justify-content:center" onclick="calcHubble()">Calcular Recesión</button></div>
+    </div>
+    <div id="hubble_result" style="display:none;margin-top:1rem;">
+      <div class="result-box" style="border-color:rgba(127,255,106,0.35)">
+        <div class="result-label">Velocidad de Recesión</div>
+        <div style="font-family:'Orbitron',sans-serif;font-size:1.6rem;font-weight:700;color:var(--accent3)" id="hubble_v">—</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ RADAR ══════════ -->
+<div id="radar" class="section">
+  <div class="card">
+    <div class="card-title"><span>📡</span> Doppler Radar — Velocidad de Objetos</div>
+    <div class="formula">v = (f_retorno − f_emitida) · c / (2 · f_emitida)</div>
+    <div class="grid2">
+      <div>
+        <div class="field">
+          <label>Frecuencia Emitida f₀</label>
+          <select id="r_f0_preset" onchange="setRadarPreset()">
+            <option value="10.525">Radar vial — 10.525 GHz (X-band)</option>
+            <option value="24.125">Radar moderno — 24.125 GHz (K-band)</option>
+            <option value="2.8">Radar meteorológico — 2.8 GHz (S-band)</option>
+            <option value="5.6">Radar meteorológico — 5.6 GHz (C-band)</option>
+            <option value="custom_r">Personalizado</option>
+          </select>
+        </div>
+        <div class="field" id="r_custom_field" style="display:none">
+          <label>Frecuencia personalizada (GHz)</label>
+          <input type="number" id="r_f0_custom" value="10.525" step="0.001">
+        </div>
+        <div class="field">
+          <label>Frecuencia de Retorno f' (GHz)</label>
+          <input type="number" id="r_f_ret" value="10.527" step="0.0001">
+        </div>
+        <div class="field">
+          <label>Tipo de cálculo</label>
+          <select id="r_mode">
+            <option value="velocity">Calcular velocidad del objeto</option>
+            <option value="freq">Calcular frecuencia de retorno (dada velocidad)</option>
+          </select>
+        </div>
+        <div class="field" id="r_vel_field" style="display:none">
+          <label>Velocidad del objeto (km/h)</label>
+          <input type="number" id="r_vel_input" value="100" min="0">
+        </div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:0.5rem" onclick="calcRadar()">📡 Calcular</button>
+      </div>
+      <div>
+        <div class="result-box" style="margin-bottom:0.8rem">
+          <div class="result-label">Velocidad del Objeto</div>
+          <div class="result-value" id="r_vel" style="font-size:1.6rem">—</div>
+        </div>
+        <div class="result-box" style="background:rgba(255,107,53,0.06);border-color:rgba(255,107,53,0.3);margin-bottom:0.8rem">
+          <div class="result-label">Desplazamiento Doppler Δf</div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:1.25rem;font-weight:700;color:var(--accent2)" id="r_df">—</div>
+        </div>
+        <div class="result-box" style="background:rgba(127,255,106,0.06);border-color:rgba(127,255,106,0.3)">
+          <div class="result-label">Estado</div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:1.1rem;font-weight:700;color:var(--accent3)" id="r_estado">—</div>
+        </div>
+        <canvas id="speedometerCanvas" width="220" height="130"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL INLINE: RADAR -->
+  <div class="result-panel" id="radar_result_panel">
+    <div class="result-panel-header">
+      <span>📡 ANÁLISIS GRÁFICO DEL CÁLCULO</span>
+      <span id="radar_panel_label" style="color:#8ab0cc;font-size:0.72rem;font-weight:600"></span>
+    </div>
+    <div class="result-panel-body">
+      <div class="grid2" style="gap:1.5rem">
+        <div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:0.75rem;font-weight:700;color:#8ab0cc;margin-bottom:0.5rem;letter-spacing:0.08em">VELOCIDAD vs DESPLAZAMIENTO Δf</div>
+          <div style="height:220px;position:relative"><canvas id="radar_chart1"></canvas></div>
+        </div>
+        <div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:0.75rem;font-weight:700;color:#8ab0cc;margin-bottom:0.5rem;letter-spacing:0.08em">ANIMACIÓN RADAR DOPPLER</div>
+          <canvas class="doppler-anim" id="radar_inline_anim" height="220" style="border-radius:8px;border:1px solid var(--border)"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card accent3">
+    <div class="card-title" style="color:var(--accent3)"><span>🌩</span> Radar Meteorológico</div>
+    <div class="grid2">
+      <div>
+        <div class="field"><label>Frecuencia emitida (MHz)</label><input type="number" id="met_f0" value="2800" step="1"></div>
+        <div class="field"><label>Velocidad del viento (m/s)</label><input type="number" id="met_wind" value="25" step="0.1"></div>
+        <div class="field">
+          <label>Dirección</label>
+          <select id="met_dir"><option value="toward">Hacia el radar</option><option value="away">Alejándose del radar</option></select>
+        </div>
+        <button class="btn btn-success" style="width:100%;justify-content:center;margin-top:0.5rem" onclick="calcMeteoro()">🌩 Calcular</button>
+      </div>
+      <div>
+        <div class="result-box" id="met_result" style="display:none">
+          <div class="result-label">Frecuencia de Retorno</div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:1.5rem;font-weight:700;color:var(--accent3)" id="met_f_ret">—</div>
+          <div style="font-size:0.82rem;font-weight:500;color:#9abccc;margin-top:0.5rem" id="met_details"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ HISTORIAL ══════════ -->
+<div id="historial" class="section">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:0.5rem;">
+      <div class="card-title" style="margin:0"><span>📋</span> Historial de Cálculos</div>
+      <div style="display:flex;gap:0.5rem;">
+        <button class="btn btn-secondary btn-small" onclick="exportHistory()">⬇ Exportar CSV</button>
+        <button class="btn btn-secondary btn-small" onclick="clearHistory()">🗑 Limpiar</button>
+      </div>
+    </div>
+    <div id="historyLog">
+      <div style="text-align:center;color:#8ab0cc;padding:3rem;font-size:0.92rem;font-weight:500;">
+        <div style="font-size:2rem;margin-bottom:0.5rem">📭</div>
+        Realiza cálculos para ver el historial aquí
+      </div>
+    </div>
+  </div>
+  <div class="card accent3">
+    <div class="card-title" style="color:var(--accent3)"><span>📊</span> Estadísticas de la Sesión</div>
+    <div class="grid3">
+      <div style="text-align:center;padding:1rem;background:rgba(0,212,255,0.06);border-radius:8px;border:1px solid rgba(0,212,255,0.2)">
+        <div style="font-family:'Orbitron',sans-serif;font-size:2rem;font-weight:700;color:var(--accent1)" id="stat_total">0</div>
+        <div style="font-size:0.8rem;font-weight:600;color:#8ab0cc">Cálculos totales</div>
+      </div>
+      <div style="text-align:center;padding:1rem;background:rgba(127,255,106,0.06);border-radius:8px;border:1px solid rgba(127,255,106,0.2)">
+        <div style="font-family:'Orbitron',sans-serif;font-size:1.5rem;font-weight:700;color:var(--accent3)" id="stat_max">—</div>
+        <div style="font-size:0.8rem;font-weight:600;color:#8ab0cc">Mayor frecuencia</div>
+      </div>
+      <div style="text-align:center;padding:1rem;background:rgba(255,107,53,0.06);border-radius:8px;border:1px solid rgba(255,107,53,0.2)">
+        <div style="font-family:'Orbitron',sans-serif;font-size:1.5rem;font-weight:700;color:var(--accent2)" id="stat_min">—</div>
+        <div style="font-size:0.8rem;font-weight:600;color:#8ab0cc">Menor frecuencia</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STARS ──
+(function(){
+  const el=document.getElementById('stars');
+  for(let i=0;i<120;i++){
+    const s=document.createElement('div');s.className='star';
+    const sz=Math.random()*2.5+0.5;
+    s.style.cssText=`width:${sz}px;height:${sz}px;top:${Math.random()*100}%;left:${Math.random()*100}%;--d:${(Math.random()*3+1).toFixed(1)}s;animation-delay:${(Math.random()*3).toFixed(1)}s;`;
+    el.appendChild(s);
+  }
+})();
+
+// ── NAV ──
+function showTab(id,btn){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(btn) btn.classList.add('active');
+}
+
+// ── UTILS ──
+let calcHistory=[];
+let inlineCharts={};
+
+function fmt(n,dec=2){
+  if(!isFinite(n)) return '—';
+  if(Math.abs(n)>1e12) return (n/1e12).toFixed(dec)+' T';
+  if(Math.abs(n)>1e9)  return (n/1e9).toFixed(dec)+' G';
+  if(Math.abs(n)>1e6)  return (n/1e6).toFixed(dec)+' M';
+  if(Math.abs(n)>1e3)  return (n/1e3).toFixed(dec)+' k';
+  return n.toFixed(dec);
+}
+
+function updateRange(id,valId){
+  const v=parseFloat(document.getElementById(id).value);
+  const el=document.getElementById(valId);
+  if(id==='l_beta') el.textContent=v.toFixed(3);
+  else if(id==='anim_speed') el.textContent=v+' m/s';
+  else el.textContent=v;
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;
+  t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+function destroyInlineChart(id){
+  if(inlineCharts[id]){inlineCharts[id].destroy();delete inlineCharts[id];}
+}
+
+// Chart.js default options — textos más visibles
+const CD={
+  plugins:{legend:{labels:{color:'#c0d8e8',font:{family:"'Exo 2'",size:12,weight:'600'},boxWidth:14}}},
+  scales:{
+    x:{grid:{color:'rgba(26,58,92,0.5)'},ticks:{color:'#b0cce0',font:{size:11,weight:'600'}}},
+    y:{grid:{color:'rgba(26,58,92,0.5)'},ticks:{color:'#b0cce0',font:{size:11,weight:'600'}}}
+  }
+};
+
+// ── MEDIUM ──
+function updateMedium(){
+  document.getElementById('customVsound').style.display=
+    document.getElementById('s_vsound').value==='custom'?'block':'none';
+}
+function getVsound(){
+  const sel=document.getElementById('s_vsound').value;
+  return sel==='custom'?parseFloat(document.getElementById('s_vcustom').value)||343:parseFloat(sel);
+}
+
+// ── TEMPERATURE ──
+function calcTemp(){
+  const T=parseFloat(document.getElementById('temp_c').value);
+  document.getElementById('temp_val').textContent=T;
+  document.getElementById('temp_vsound').textContent=(331.4+0.6*T).toFixed(1)+' m/s';
+}
+
+// ── SCENARIOS ──
+const scenarios={
+  ambulancia:{f0:700,vsrc:30,vobs:0,srcDir:'approaching',obsDir:'approaching'},
+  tren:{f0:400,vsrc:55,vobs:0,srcDir:'approaching',obsDir:'approaching'},
+  avion:{f0:800,vsrc:250,vobs:0,srcDir:'approaching',obsDir:'approaching'},
+  personalizado:null
+};
+function loadScenario(name,el){
+  document.querySelectorAll('.scenario-card').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  const s=scenarios[name];if(!s)return;
+  document.getElementById('s_f0').value=s.f0;
+  document.getElementById('s_vsrc').value=s.vsrc;
+  document.getElementById('s_vobs').value=s.vobs;
+  document.getElementById('s_srcDir').value=s.srcDir;
+  document.getElementById('s_obsDir').value=s.obsDir;
+  document.getElementById('s_vsrcVal').textContent=s.vsrc;
+  document.getElementById('s_vobsVal').textContent=s.vobs;
+}
+
+// ── SONIDO ──
+function calcSonido(){
+  const f0=parseFloat(document.getElementById('s_f0').value);
+  const v=getVsound();
+  const vsrc=parseFloat(document.getElementById('s_vsrc').value);
+  const vobs=parseFloat(document.getElementById('s_vobs').value);
+  const srcDir=document.getElementById('s_srcDir').value;
+  const obsDir=document.getElementById('s_obsDir').value;
+  if(isNaN(f0)||f0<=0){showToast('⚠ Frecuencia inválida');return;}
+
+  const num=v+(obsDir==='approaching'?vobs:-vobs);
+  const den=v-(srcDir==='approaching'?vsrc:-vsrc);
+  const fObs=f0*num/den;
+  const delta=fObs-f0;
+  const pct=(delta/f0)*100;
+  const mach=vsrc/v;
+
+  document.getElementById('s_result').textContent=fmt(fObs,2)+' Hz';
+  document.getElementById('s_resultHz').textContent=fObs.toFixed(4)+' Hz';
+  document.getElementById('s_delta').textContent=(delta>=0?'+':'')+fmt(delta,2)+' Hz';
+  document.getElementById('s_percent').textContent=(pct>=0?'+':'')+pct.toFixed(2)+'%';
+  document.getElementById('s_mach').textContent='M = '+mach.toFixed(4);
+
+  const efEl=document.getElementById('s_efecto');efEl.style.display='block';
+  if(fObs>f0){efEl.className='efecto-badge blue';efEl.textContent='↑ BLUESHIFT — Frecuencia aumentada (se acercan)';}
+  else{efEl.className='efecto-badge orange';efEl.textContent='↓ REDSHIFT — Frecuencia disminuida (se alejan)';}
+
+  const pctBar=Math.min((vsrc/v)*100,100);
+  const bar=document.getElementById('s_speedBar');
+  bar.style.width=pctBar+'%';bar.className='speed-fill'+(pctBar>80?' red':'');
+  document.getElementById('s_speedPct').textContent=pctBar.toFixed(1)+'% de la velocidad del sonido';
+
+  // Panel inline
+  document.getElementById('sonido_result_panel').classList.add('visible');
+  document.getElementById('sonido_panel_label').textContent=`f₀=${f0} Hz | v_src=${vsrc} m/s | ${srcDir==='approaching'?'acercándose':'alejándose'}`;
+
+  // Gráfica línea: f' vs v_src
+  destroyInlineChart('si_line');
+  const labels=[],dataApp=[],dataRec=[];
+  for(let vv=0;vv<=Math.min(v*0.98,350);vv+=5){
+    labels.push(vv);
+    dataApp.push(vv<v?f0*v/(v-vv):null);
+    dataRec.push(f0*v/(v+vv));
+  }
+  inlineCharts['si_line']=new Chart(document.getElementById('sonido_inline_chart'),{
+    type:'line',
+    data:{labels,datasets:[
+      {label:'Se acerca',data:dataApp,borderColor:'#00d4ff',backgroundColor:'rgba(0,212,255,0.08)',tension:0.4,pointRadius:0,borderWidth:2.5},
+      {label:'Se aleja', data:dataRec,borderColor:'#ff6b35',backgroundColor:'rgba(255,107,53,0.06)',tension:0.4,pointRadius:0,borderWidth:2.5},
+      {label:'Punto actual',data:labels.map(vv=>Math.abs(vv-vsrc)<3?(srcDir==='approaching'&&vsrc<v?f0*v/(v-vsrc):f0*v/(v+vsrc)):null),
+        borderColor:'#7fff6a',pointBackgroundColor:'#7fff6a',pointRadius:7,borderWidth:0,showLine:false}
+    ]},
+    options:{...CD,responsive:true,maintainAspectRatio:false,
+      scales:{
+        x:{...CD.scales.x,title:{display:true,text:'v_src (m/s)',color:'#b0cce0',font:{size:12,weight:'700'}}},
+        y:{...CD.scales.y,title:{display:true,text:"f' (Hz)",color:'#b0cce0',font:{size:12,weight:'700'}}}
+      }
+    }
+  });
+
+  // Gráfica barras: f0 vs fObs
+  destroyInlineChart('si_bar');
+  inlineCharts['si_bar']=new Chart(document.getElementById('sonido_bar_chart'),{
+    type:'bar',
+    data:{labels:srcDir==='approaching'?['Fuente f₀','f\' (acercándose)']:['Fuente f₀','f\' (alejándose)'],
+      datasets:[{label:'Frecuencia (Hz)',data:[f0,fObs],
+        backgroundColor:['rgba(0,212,255,0.3)','rgba(127,255,106,0.3)'],
+        borderColor:['#00d4ff','#7fff6a'],borderWidth:2.5,borderRadius:6}]},
+    options:{...CD,responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      plugins:{...CD.plugins,legend:{display:false}},
+      scales:{
+        x:{...CD.scales.x,title:{display:true,text:'Hz',color:'#b0cce0',font:{size:12,weight:'700'}}},
+        y:{...CD.scales.y}
+      }
+    }
+  });
+
+  startSonidoInlineAnim(f0,v,vsrc,fObs,srcDir);
+  addHistory('Sonido',f0,fObs,`v_src=${vsrc} m/s | v_obs=${vobs} m/s | ${srcDir==='approaching'?'fuente se acerca':'fuente se aleja'} | Mach ${mach.toFixed(4)} | Δf=${delta>=0?'+':''}${fmt(delta,2)} Hz`);
+  showToast('✓ Cálculo completado · Gráfica y animación actualizadas');
+}
+
+// ── ANIMACIÓN SONIDO INLINE ──
+let siAnimId=null,siWaves=[],siX=0,siTimer=0;
+function startSonidoInlineAnim(f0,v,vsrc,fObs,srcDir){
+  cancelAnimationFrame(siAnimId);
+  siWaves=[];siX=30;siTimer=0;
+  const canvas=document.getElementById('sonido_inline_anim');
+  function loop(){
+    const W=canvas.width=canvas.offsetWidth,H=canvas.height;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#030810';ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='rgba(26,58,92,0.3)';ctx.lineWidth=1;
+    for(let x=0;x<W;x+=50){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+    const spd=srcDir==='approaching'?vsrc*0.3:-vsrc*0.3;
+    siX+=spd*0.016;if(siX>W+30)siX=-30;if(siX<-30)siX=W+30;
+    siTimer++;
+    const interval=Math.max(3,Math.round(20-vsrc*0.04));
+    if(siTimer>=interval){siWaves.push({x:siX,y:H/2,r:0});siTimer=0;}
+    siWaves.forEach((w,i)=>{w.r+=2.5;if(w.r>W)siWaves.splice(i,1);});
+    siWaves.forEach(w=>{
+      const alpha=Math.max(0,1-w.r/(W*0.7));
+      ctx.beginPath();ctx.arc(w.x,H/2,w.r,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(0,212,255,${alpha*0.7})`;ctx.lineWidth=1.5;ctx.stroke();
+    });
+    ctx.shadowBlur=18;ctx.shadowColor='#ff6b35';
+    ctx.beginPath();ctx.arc(siX,H/2,10,0,Math.PI*2);ctx.fillStyle='#ff6b35';ctx.fill();
+    ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.font="bold 9px 'Orbitron',sans-serif";ctx.textAlign='center';ctx.fillText('SRC',siX,H/2+4);
+    const obsL=W*0.18,obsR=W*0.92;
+    ctx.shadowBlur=14;ctx.shadowColor='#7fff6a';
+    ctx.beginPath();ctx.arc(obsL,H/2,8,0,Math.PI*2);ctx.fillStyle='#7fff6a';ctx.fill();
+    ctx.shadowBlur=14;ctx.shadowColor='#ff3d8a';
+    ctx.beginPath();ctx.arc(obsR,H/2,8,0,Math.PI*2);ctx.fillStyle='#ff3d8a';ctx.fill();
+    ctx.shadowBlur=0;
+    const fL=vsrc<v?f0*v/(v-vsrc):Infinity;
+    const fR=f0*v/(v+vsrc);
+    document.getElementById('si_fleft').textContent=isFinite(fL)?fL.toFixed(1)+' Hz':'∞ Hz';
+    document.getElementById('si_fright').textContent=fR.toFixed(1)+' Hz';
+    siAnimId=requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+// ── LUZ ──
+function lambdaToFreq(){
+  const lambda=parseFloat(document.getElementById('l_lambda').value);
+  if(lambda>0) document.getElementById('l_f0').value=((3e8/(lambda*1e-9))/1e12).toFixed(2);
+}
+function wavelengthToColor(nm){
+  if(nm<380) return '#9400D3';if(nm<450) return '#8B00FF';if(nm<495) return '#0000FF';
+  if(nm<500) return '#0080FF';if(nm<570) return '#00FF00';if(nm<590) return '#FFFF00';
+  if(nm<620) return '#FF7F00';if(nm<750) return '#FF0000';return '#8B0000';
+}
+function calcLuz(){
+  const f0=parseFloat(document.getElementById('l_f0').value)*1e12;
+  const beta=parseFloat(document.getElementById('l_beta').value);
+  const dir=document.getElementById('l_dir').value;
+  const c=3e8,sign=dir==='approaching'?1:-1;
+  const fObs=f0*Math.sqrt((1+sign*beta)/(1-sign*beta));
+  const lambdaObs=(c/fObs)*1e9,lambda0=(c/f0)*1e9;
+  const z=(lambda0-lambdaObs)/lambdaObs;
+
+  document.getElementById('l_result').textContent=fmt(fObs/1e12,3)+' THz';
+  document.getElementById('l_lambda_result').textContent=lambdaObs.toFixed(1)+' nm';
+  document.getElementById('l_redshift').textContent='z = '+z.toFixed(5);
+  document.getElementById('l_velocity').textContent=(beta*100).toFixed(2)+'% de c  ≈  '+(beta*3e5).toFixed(0)+' km/s';
+  const col=wavelengthToColor(lambdaObs);
+  const disp=document.getElementById('l_colorDisplay');
+  disp.style.background=col;disp.textContent=lambdaObs.toFixed(0)+' nm';
+
+  document.getElementById('luz_result_panel').classList.add('visible');
+  document.getElementById('luz_panel_label').textContent=`β=${beta.toFixed(3)} | λ₀=${lambda0.toFixed(0)} nm → λ'=${lambdaObs.toFixed(0)} nm`;
+
+  destroyInlineChart('luz_spec');
+  const lLabels=[],lData=[],lColors=[],lVis=[];
+  for(let b=0;b<=0.95;b+=0.01){
+    const f=f0*Math.sqrt((1-b)/(1+b));
+    const lnm=(c/f)*1e9;
+    // Clamp display to visible range 380-750 nm so the chart stays readable.
+    // Values outside this range are shown at the boundary so the user sees the trend.
+    const lClamped=Math.min(Math.max(lnm,380),750);
+    lLabels.push(b.toFixed(2));
+    lData.push(lClamped);
+    lColors.push(wavelengthToColor(lnm));
+    lVis.push(lnm);          // keep raw value for tooltip
+  }
+  // Find index closest to current beta for the marker
+  const markerBeta=beta;
+  inlineCharts['luz_spec']=new Chart(document.getElementById('luz_spectrum_chart'),{
+    type:'bar',
+    data:{labels:lLabels,datasets:[
+      {
+        label:'λ observada en espectro visible (nm)',
+        data:lData,
+        backgroundColor:lColors,
+        borderWidth:0,
+        // custom raw values stored for tooltip
+        rawData:lVis
+      },
+      {
+        label:'Tu cálculo actual',
+        data:lLabels.map((b,i)=>Math.abs(parseFloat(b)-markerBeta)<0.015?lData[i]:null),
+        backgroundColor:'#ffffff',
+        borderColor:'#ffffff',
+        borderWidth:2,
+        pointRadius:7,
+        pointStyle:'triangle',
+        type:'scatter',
+        order:0
+      }
+    ]},
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      plugins:{
+        legend:{
+          display:true,
+          labels:{color:'#c0d8e8',font:{size:11,weight:'600'},boxWidth:12}
+        },
+        tooltip:{
+          callbacks:{
+            title:ctx=>`β = ${ctx[0].label}`,
+            label:ctx=>{
+              if(ctx.datasetIndex===0){
+                const raw=lVis[ctx.dataIndex];
+                const region=raw<380?'Ultravioleta (UV)':raw>750?raw>1000?'Infrarrojo lejano':'Infrarrojo cercano':'Espectro visible';
+                return [`λ en pantalla: ${lData[ctx.dataIndex].toFixed(0)} nm`,
+                        `λ real: ${raw.toFixed(0)} nm`,
+                        `Región: ${region}`];
+              }
+              return `← Aquí está tu cálculo (β=${markerBeta.toFixed(3)})`;
+            }
+          },
+          backgroundColor:'#0f1b2d',
+          titleColor:'#00d4ff',
+          bodyColor:'#c0d8e8',
+          borderColor:'rgba(0,212,255,0.3)',
+          borderWidth:1
+        },
+        // Annotation plugin not available; we use a custom subtitle instead
+      },
+      scales:{
+        x:{
+          grid:{color:'rgba(26,58,92,0.5)'},
+          ticks:{color:'#b0cce0',font:{size:10,weight:'600'},maxTicksLimit:12},
+          title:{
+            display:true,
+            text:'β = v/c  (velocidad de la fuente como fracción de la velocidad de la luz)',
+            color:'#b0cce0',
+            font:{size:11,weight:'700'}
+          }
+        },
+        y:{
+          min:380,
+          max:750,
+          grid:{color:'rgba(26,58,92,0.5)'},
+          ticks:{
+            color:'#b0cce0',
+            font:{size:10,weight:'600'},
+            callback:v=>{
+              if(v===380) return '380 nm — Violeta';
+              if(v===450) return '450 nm — Azul';
+              if(v===550) return '550 nm — Verde';
+              if(v===620) return '620 nm — Naranja';
+              if(v===700) return '700 nm — Rojo';
+              if(v===750) return '750 nm — Rojo lejano';
+              return v+' nm';
+            }
+          },
+          title:{
+            display:true,
+            text:'Longitud de onda λ (nm)  —  solo espectro visible 380–750 nm',
+            color:'#b0cce0',
+            font:{size:11,weight:'700'}
+          }
+        }
+      }
+    }
+  });
+  // Insert explanation note AFTER the spectrum strip band (below everything, not overlapping)
+  const stripCanvas=document.getElementById('luz_spectrum_strip');
+  let noteEl=document.getElementById('spec-note-fixed');
+  if(!noteEl){
+    noteEl=document.createElement('div');
+    noteEl.id='spec-note-fixed';
+    noteEl.style.cssText='font-size:0.75rem;color:#8ab0cc;margin-top:14px;line-height:1.6;padding:10px 14px;background:rgba(0,212,255,0.05);border-radius:8px;border:1px solid rgba(0,212,255,0.15)';
+    stripCanvas.insertAdjacentElement('afterend', noteEl);
+  }
+  const rawCurrentLambda=lVis[Math.round(beta*100)];
+  const isVisible=rawCurrentLambda>=380&&rawCurrentLambda<=750;
+  noteEl.innerHTML=`
+    <b style="color:#00d4ff">¿Cómo leer esta gráfica?</b><br>
+    • El <b>eje X</b> es β (velocidad de la fuente ÷ velocidad de la luz). β=0 = fuente quieta, β=1 = viaja a la velocidad de la luz.<br>
+    • El <b>eje Y</b> muestra solo el <b>espectro visible</b> (380–750 nm). El color de cada barra es el color real que percibiría el observador.<br>
+    • Cuando la fuente se acerca (<b>blueshift</b>): las ondas se comprimen → λ baja → azul. Cuando se aleja (<b>redshift</b>): λ sube → rojo.<br>
+    • El triángulo blanco ▲ marca tu cálculo actual: <b>β=${beta.toFixed(3)} → λ'=${lambdaObs.toFixed(1)} nm</b>
+    ${!isVisible?`<br><span style="color:#ff6b35">⚠ Con β=${beta.toFixed(3)} la λ real es ${lambdaObs.toFixed(0)} nm — fuera del rango visible (la barra se muestra en el límite del eje).</span>`:''}
+  `;
+
+  destroyInlineChart('luz_cmp');
+  inlineCharts['luz_cmp']=new Chart(document.getElementById('luz_compare_chart'),{
+    type:'bar',
+    data:{labels:['f₀ emisora','f\' observada'],datasets:[{
+      label:'Frecuencia (THz)',data:[f0/1e12,fObs/1e12],
+      backgroundColor:[wavelengthToColor(lambda0)+'99',wavelengthToColor(lambdaObs)+'99'],
+      borderColor:[wavelengthToColor(lambda0),wavelengthToColor(lambdaObs)],borderWidth:2.5,borderRadius:6}]},
+    options:{...CD,responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      plugins:{...CD.plugins,legend:{display:false}},
+      scales:{
+        x:{...CD.scales.x,title:{display:true,text:'THz',color:'#b0cce0',font:{size:12,weight:'700'}}},
+        y:{...CD.scales.y}
+      }
+    }
+  });
+
+  drawSpectrumStrip(lambdaObs);
+  addHistory('Luz',f0/1e12,fObs/1e12,`β=${beta.toFixed(3)} | λ₀=${lambda0.toFixed(0)} nm → λ'=${lambdaObs.toFixed(0)} nm | z=${z.toFixed(5)} | ${dir==='approaching'?'blueshift':'redshift'}`);
+  showToast('✓ Cálculo relativista · Gráficas actualizadas');
+}
+
+function drawSpectrumStrip(markerNm){
+  const canvas=document.getElementById('luz_spectrum_strip');
+  const W=canvas.width=canvas.offsetWidth||600,H=canvas.height;
+  const ctx=canvas.getContext('2d');
+  const grad=ctx.createLinearGradient(0,0,W,0);
+  const colors={380:'#8B00FF',430:'#4400FF',450:'#0000FF',490:'#00AAFF',510:'#00FF80',560:'#AAFF00',580:'#FFFF00',600:'#FF8800',650:'#FF2200',750:'#880000'};
+  for(const[nm,c] of Object.entries(colors)) grad.addColorStop((nm-380)/(750-380),c);
+  ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+  const mx=((Math.min(Math.max(markerNm,380),750)-380)/(750-380))*W;
+  ctx.beginPath();ctx.moveTo(mx,0);ctx.lineTo(mx,H);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();
+  ctx.beginPath();ctx.arc(mx,H/2,6,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();
+  ctx.fillStyle='#000';ctx.font="bold 10px 'Orbitron',sans-serif";ctx.textAlign='center';
+  ctx.fillText(markerNm.toFixed(0)+' nm',mx,H/2+4);
+}
+
+function calcHubble(){
+  const d=parseFloat(document.getElementById('h_dist').value);
+  const v=70*d;
+  document.getElementById('hubble_result').style.display='block';
+  document.getElementById('hubble_v').textContent=v.toFixed(0)+' km/s';
+  showToast('✓ Recesión calculada');
+}
+
+// ── RADAR ──
+function setRadarPreset(){
+  document.getElementById('r_custom_field').style.display=
+    document.getElementById('r_f0_preset').value==='custom_r'?'block':'none';
+}
+function getRadarF0(){
+  const sel=document.getElementById('r_f0_preset').value;
+  return sel==='custom_r'?parseFloat(document.getElementById('r_f0_custom').value)*1e9:parseFloat(sel)*1e9;
+}
+document.getElementById('r_mode').addEventListener('change',function(){
+  document.getElementById('r_vel_field').style.display=this.value==='freq'?'block':'none';
+});
+
+let radarAnimId=null;
+function calcRadar(){
+  const f0=getRadarF0(),c=3e8;
+  const mode=document.getElementById('r_mode').value;
+  let velMs,df,fRet;
+  if(mode==='velocity'){
+    fRet=parseFloat(document.getElementById('r_f_ret').value)*1e9;
+    df=fRet-f0;velMs=(df*c)/(2*f0);
+  } else {
+    velMs=parseFloat(document.getElementById('r_vel_input').value)/3.6;
+    df=(2*f0*velMs)/c;fRet=f0+df;
+    document.getElementById('r_f_ret').value=(fRet/1e9).toFixed(6);
+  }
+  const velKmh=velMs*3.6,approaching=df>0;
+  document.getElementById('r_vel').textContent=Math.abs(velKmh).toFixed(1)+' km/h';
+  document.getElementById('r_df').textContent=(df>=0?'+':'')+(df/1e3).toFixed(2)+' kHz';
+  document.getElementById('r_estado').textContent=approaching?'→ Acercándose':'← Alejándose';
+  drawSpeedometer(Math.abs(velKmh));
+
+  document.getElementById('radar_result_panel').classList.add('visible');
+  document.getElementById('radar_panel_label').textContent=`v=${Math.abs(velKmh).toFixed(1)} km/h | Δf=${(df/1e3).toFixed(3)} kHz`;
+
+  destroyInlineChart('radar_c1');
+  const rLabels=[],rData=[];
+  for(let v2=0;v2<=350;v2+=10){const dfv=(2*f0*(v2/3.6))/c;rLabels.push(v2);rData.push(dfv/1e3);}
+  const markerIdx=Math.round(Math.abs(velKmh)/10);
+  inlineCharts['radar_c1']=new Chart(document.getElementById('radar_chart1'),{
+    type:'line',
+    data:{labels:rLabels,datasets:[
+      {label:'Δf (kHz)',data:rData,borderColor:'#00d4ff',backgroundColor:'rgba(0,212,255,0.08)',tension:0.3,pointRadius:0,borderWidth:2.5},
+      {label:'Velocidad actual',data:rLabels.map((_,i)=>i===markerIdx?rData[i]:null),borderColor:'#7fff6a',pointBackgroundColor:'#7fff6a',pointRadius:9,borderWidth:0,showLine:false}
+    ]},
+    options:{...CD,responsive:true,maintainAspectRatio:false,
+      scales:{
+        x:{...CD.scales.x,title:{display:true,text:'Velocidad (km/h)',color:'#b0cce0',font:{size:12,weight:'700'}}},
+        y:{...CD.scales.y,title:{display:true,text:'Δf (kHz)',color:'#b0cce0',font:{size:12,weight:'700'}}}
+      }
+    }
+  });
+
+  startRadarAnim(Math.abs(velKmh),approaching);
+  addHistory('Radar',f0/1e9,Math.abs(velKmh),`Δf=${(df/1e3).toFixed(3)} kHz | ${approaching?'acercándose':'alejándose'} | f₀=${(f0/1e9).toFixed(3)} GHz`);
+  showToast('✓ Velocidad calculada · Análisis generado');
+}
+
+function startRadarAnim(velKmh,approaching){
+  cancelAnimationFrame(radarAnimId);
+  const canvas=document.getElementById('radar_inline_anim');
+  let objX=approaching?canvas.offsetWidth+50:-50;
+  let pulses=[],pulseTimer=0;
+  function loop(){
+    const W=canvas.width=canvas.offsetWidth,H=canvas.height;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#020810';ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='rgba(0,212,255,0.08)';ctx.lineWidth=1;
+    for(let i=0;i<10;i++){const x=i*W/10;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+    const rx=W*0.15,ry=H/2;
+    ctx.shadowBlur=20;ctx.shadowColor='#00d4ff';
+    ctx.beginPath();ctx.arc(rx,ry,14,0,Math.PI*2);ctx.fillStyle='rgba(0,212,255,0.15)';ctx.fill();
+    ctx.beginPath();ctx.arc(rx,ry,14,0,Math.PI*2);ctx.strokeStyle='#00d4ff';ctx.lineWidth=2;ctx.stroke();
+    ctx.shadowBlur=0;
+    ctx.fillStyle='#00d4ff';ctx.font="12px sans-serif";ctx.textAlign='center';ctx.fillText('📡',rx,ry+5);
+    const speed=velKmh*0.06*(approaching?-1:1);
+    objX+=speed*0.016;
+    if(approaching&&objX<-50) objX=W+50;
+    if(!approaching&&objX>W+50) objX=-50;
+    pulseTimer++;
+    if(pulseTimer>=12){pulses.push({x:rx,y:ry,r:0});pulseTimer=0;}
+    pulses.forEach((p,i)=>{p.r+=3;if(p.r>W)pulses.splice(i,1);});
+    pulses.forEach(p=>{
+      const alpha=Math.max(0,0.7-p.r/W*1.2);
+      ctx.beginPath();ctx.arc(rx,ry,p.r,0,Math.PI*2);ctx.strokeStyle=`rgba(0,212,255,${alpha})`;ctx.lineWidth=1;ctx.stroke();
+    });
+    ctx.shadowBlur=16;ctx.shadowColor=approaching?'#ff3d8a':'#ff6b35';
+    ctx.beginPath();ctx.arc(objX,ry,10,0,Math.PI*2);ctx.fillStyle=approaching?'#ff3d8a':'#ff6b35';ctx.fill();
+    ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.font="13px sans-serif";ctx.textAlign='center';ctx.fillText(approaching?'🚗':'✈️',objX,ry+5);
+    ctx.fillStyle='#b0cce0';ctx.font="bold 10px 'Exo 2',sans-serif";ctx.textAlign='center';
+    ctx.fillText(velKmh.toFixed(1)+' km/h',objX,ry-18);
+    ctx.fillStyle=approaching?'#ff3d8a':'#ff6b35';
+    ctx.fillText(approaching?'← Acercándose':'Alejándose →',objX,H-10);
+    radarAnimId=requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+function calcMeteoro(){
+  const f0=parseFloat(document.getElementById('met_f0').value)*1e6;
+  const wind=parseFloat(document.getElementById('met_wind').value);
+  const dir=document.getElementById('met_dir').value;
+  const c=3e8,sign=dir==='toward'?1:-1;
+  const df=(2*f0*wind)/c*sign,fRet=f0+df;
+  document.getElementById('met_result').style.display='block';
+  document.getElementById('met_f_ret').textContent=(fRet/1e6).toFixed(4)+' MHz';
+  document.getElementById('met_details').textContent=`Δf = ${df.toFixed(2)} Hz | Viento: ${wind} m/s (${(wind*3.6).toFixed(1)} km/h)`;
+  showToast('✓ Frecuencia meteorológica calculada');
+}
+
+// ── SPEEDOMETER ──
+function drawSpeedometer(speed){
+  const canvas=document.getElementById('speedometerCanvas');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+  const cx=W/2,cy=H*0.8,r=90,maxSpd=300;
+  ctx.beginPath();ctx.arc(cx,cy,r,Math.PI,0,false);ctx.lineWidth=12;ctx.strokeStyle='#1a3a5c';ctx.stroke();
+  const ratio=Math.min(speed/maxSpd,1),endAngle=Math.PI+ratio*Math.PI;
+  const grad=ctx.createLinearGradient(cx-r,cy,cx+r,cy);
+  grad.addColorStop(0,'#7fff6a');grad.addColorStop(0.5,'#00d4ff');grad.addColorStop(1,'#ff3d8a');
+  ctx.beginPath();ctx.arc(cx,cy,r,Math.PI,endAngle,false);ctx.lineWidth=12;ctx.strokeStyle=grad;ctx.stroke();
+  const angle=Math.PI+ratio*Math.PI;
+  const nx=cx+(r-15)*Math.cos(angle),ny=cy+(r-15)*Math.sin(angle);
+  ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(nx,ny);ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();
+  ctx.beginPath();ctx.arc(cx,cy,6,0,Math.PI*2);ctx.fillStyle='#00d4ff';ctx.fill();
+  ctx.fillStyle='#e0f0ff';ctx.font="bold 20px 'Orbitron',sans-serif";ctx.textAlign='center';ctx.fillText(speed.toFixed(1),cx,cy-20);
+  ctx.font="bold 12px 'Exo 2',sans-serif";ctx.fillStyle='#b0cce0';ctx.fillText('km/h',cx,cy-5);
+  for(let i=0;i<=10;i++){
+    const a=Math.PI+(i/10)*Math.PI;
+    ctx.beginPath();ctx.moveTo(cx+(r-18)*Math.cos(a),cy+(r-18)*Math.sin(a));ctx.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a));
+    ctx.lineWidth=i%5===0?2:1;ctx.strokeStyle='#2a5a8c';ctx.stroke();
+  }
+}
+
+// ── HISTORY ──
+function addHistory(type,f0,fObs,details){
+  const id='entry_'+Date.now();
+  calcHistory.push({id,type,f0,fObs,details,time:new Date().toLocaleTimeString()});
+  renderHistory();
+}
+function renderHistory(){
+  const log=document.getElementById('historyLog');
+  if(!calcHistory.length){
+    log.innerHTML='<div style="text-align:center;color:#8ab0cc;padding:3rem;font-size:0.92rem;font-weight:500;"><div style="font-size:2rem;margin-bottom:0.5rem">📭</div>Sin registros aún</div>';
+    document.getElementById('stat_total').textContent='0';
+    document.getElementById('stat_max').textContent='—';
+    document.getElementById('stat_min').textContent='—';
+    return;
+  }
+  const typeColor={'Sonido':'badge-blue','Luz':'badge-orange','Radar':'badge-green'};
+  const typeIcon={'Sonido':'🔊','Luz':'💡','Radar':'📡'};
+  log.innerHTML=calcHistory.slice().reverse().map(e=>`
+    <div class="log-entry" id="${e.id}">
+      <div class="log-header" onclick="togglePreview('${e.id}')">
+        <div>
+          <div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.2rem">
+            <span class="badge ${typeColor[e.type]||'badge-blue'} log-type-badge">${typeIcon[e.type]||'📋'} ${e.type}</span>
+            <span class="log-freq">${e.type==='Radar'?e.fObs.toFixed(1)+' km/h':fmt(e.fObs,2)+' Hz'}</span>
+          </div>
+          <div class="log-details">f₀ = ${e.type==='Luz'?e.f0.toFixed(3)+' THz':e.type==='Radar'?e.f0.toFixed(3)+' GHz':fmt(e.f0,2)+' Hz'} · ${e.details}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.8rem;">
+          <span style="font-size:0.75rem;font-weight:600;color:#8ab0cc">${e.time}</span>
+          <span style="color:var(--accent1);font-size:0.9rem" id="chevron_${e.id}">▼</span>
+        </div>
+      </div>
+      <div class="log-preview" id="preview_${e.id}">${buildPreviewHTML(e)}</div>
+    </div>`).join('');
+  setTimeout(()=>{calcHistory.slice().reverse().forEach(e=>{if(e._previewOpen)renderPreviewChart(e);});},50);
+  const freqs=calcHistory.map(e=>e.fObs);
+  document.getElementById('stat_total').textContent=calcHistory.length;
+  document.getElementById('stat_max').textContent=fmt(Math.max(...freqs),2)+(calcHistory[calcHistory.length-1].type==='Radar'?' km/h':' Hz');
+  document.getElementById('stat_min').textContent=fmt(Math.min(...freqs),2)+(calcHistory[calcHistory.length-1].type==='Radar'?' km/h':' Hz');
+}
+function buildPreviewHTML(e){
+  const delta=e.fObs-e.f0,pct=e.f0>0?(delta/e.f0)*100:0;
+  return `
+    <div class="preview-grid">
+      <div class="preview-stat">
+        <div class="preview-stat-val">${e.type==='Radar'?e.f0.toFixed(3)+' GHz':e.type==='Luz'?e.f0.toFixed(3)+' THz':fmt(e.f0,2)+' Hz'}</div>
+        <div class="preview-stat-lbl">Frecuencia Fuente f₀</div>
+      </div>
+      <div class="preview-stat" style="border-color:rgba(127,255,106,0.2)">
+        <div class="preview-stat-val" style="color:var(--accent3)">${e.type==='Radar'?e.fObs.toFixed(1)+' km/h':e.type==='Luz'?fmt(e.fObs,3)+' THz':fmt(e.fObs,2)+' Hz'}</div>
+        <div class="preview-stat-lbl">Resultado Observado</div>
+      </div>
+      <div class="preview-stat" style="border-color:rgba(255,107,53,0.2)">
+        <div class="preview-stat-val" style="color:${delta>=0?'var(--accent1)':'var(--accent2)'}">${delta>=0?'↑ ':'↓ '}${Math.abs(pct).toFixed(2)}%</div>
+        <div class="preview-stat-lbl">Cambio porcentual</div>
+      </div>
+    </div>
+    <div style="margin-top:0.8rem;padding:0.65rem 0.9rem;background:rgba(0,0,0,0.35);border-radius:6px;font-size:0.82rem;font-weight:500;color:#b0cce0;border-left:3px solid var(--accent1)">
+      <strong style="color:var(--accent1)">Detalles:</strong> ${e.details}
+    </div>
+    <div style="margin-top:1rem;">
+      <div style="font-family:'Orbitron',sans-serif;font-size:0.72rem;font-weight:700;color:#8ab0cc;margin-bottom:0.4rem;letter-spacing:0.08em">GRÁFICA DE ESTE CÁLCULO</div>
+      <div style="height:180px;position:relative;background:#030810;border-radius:6px;border:1px solid var(--border);padding:0.5rem;">
+        <canvas id="hist_chart_${e.id}"></canvas>
+      </div>
+    </div>`;
+}
+function togglePreview(id){
+  const preview=document.getElementById('preview_'+id);
+  const chevron=document.getElementById('chevron_'+id);
+  const entry=calcHistory.find(e=>e.id===id);
+  if(preview.classList.contains('open')){
+    preview.classList.remove('open');if(chevron)chevron.textContent='▼';if(entry)entry._previewOpen=false;
+  } else {
+    preview.classList.add('open');if(chevron)chevron.textContent='▲';
+    if(entry){entry._previewOpen=true;setTimeout(()=>renderPreviewChart(entry),80);}
+  }
+}
+function renderPreviewChart(e){
+  const canvas=document.getElementById('hist_chart_'+e.id);
+  if(!canvas)return;
+  const existing=Chart.getChart(canvas);if(existing)existing.destroy();
+  if(e.type==='Sonido'){
+    const v=343,f0=e.f0,labels=[],dA=[],dR=[];
+    for(let vs=0;vs<=340;vs+=10){labels.push(vs);dA.push(vs<v?f0*v/(v-vs):null);dR.push(f0*v/(v+vs));}
+    new Chart(canvas,{type:'line',data:{labels,datasets:[
+      {label:'Acercándose',data:dA,borderColor:'#00d4ff',tension:0.4,pointRadius:0,borderWidth:2.5},
+      {label:'Alejándose', data:dR,borderColor:'#ff6b35',tension:0.4,pointRadius:0,borderWidth:2.5},
+      {label:"f' calculada",data:labels.map((_,i)=>i===Math.round(labels.length/2)?e.fObs:null),
+        borderColor:'#7fff6a',pointBackgroundColor:'#7fff6a',pointRadius:8,borderWidth:0,showLine:false}
+    ]},options:{...CD,maintainAspectRatio:false}});
+  } else if(e.type==='Luz'){
+    const f0=e.f0*1e12,c=3e8,labels=[],ldata=[],colors=[];
+    for(let b=0;b<=0.95;b+=0.05){const f=f0*Math.sqrt((1-b)/(1+b));const lnm=(c/f)*1e9;labels.push(b.toFixed(2));ldata.push(lnm);colors.push(wavelengthToColor(lnm));}
+    new Chart(canvas,{type:'bar',data:{labels,datasets:[{label:'λ observada (nm)',data:ldata,backgroundColor:colors,borderWidth:0}]},
+      options:{...CD,plugins:{...CD.plugins,legend:{display:false}},maintainAspectRatio:false}});
+  } else if(e.type==='Radar'){
+    const f0_ghz=e.f0*1e9,c=3e8,labels=[],rdata=[];
+    for(let v2=0;v2<=350;v2+=10){const df=(2*f0_ghz*(v2/3.6))/c;labels.push(v2);rdata.push(df/1e3);}
+    const idx=Math.round(e.fObs/10);
+    new Chart(canvas,{type:'line',data:{labels,datasets:[
+      {label:'Δf (kHz)',data:rdata,borderColor:'#00d4ff',backgroundColor:'rgba(0,212,255,0.08)',tension:0.3,pointRadius:0,borderWidth:2.5},
+      {label:'Velocidad actual',data:labels.map((_,i)=>i===idx?rdata[i]:null),borderColor:'#7fff6a',pointBackgroundColor:'#7fff6a',pointRadius:9,borderWidth:0,showLine:false}
+    ]},options:{...CD,maintainAspectRatio:false}});
+  }
+}
+function clearHistory(){calcHistory=[];renderHistory();showToast('✓ Historial limpiado');}
+function exportHistory(){
+  if(!calcHistory.length){showToast('⚠ No hay cálculos para exportar');return;}
+  const lines=['# Historial de Cálculos — Efecto Doppler','Tipo,f0,fObs,Detalles,Hora',
+    ...calcHistory.map(e=>`${e.type},${e.f0},${e.fObs},"${e.details}",${e.time}`)];
+  const blob=new Blob([lines.join('\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='doppler_historial.csv';a.click();
+  showToast('✓ Exportado como CSV');
+}
+
+// ── INIT ──
+drawSpeedometer(0);
+calcTemp();
+</script>
+</body>
+</html>
